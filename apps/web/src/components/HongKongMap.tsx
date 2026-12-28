@@ -28,6 +28,14 @@ const BOUNDS = {
 const SVG_W = 640;
 const SVG_H = 420;
 
+const REGION_VIEWBOX: Record<RegionFilter, string> = {
+  ALL: `0 0 ${SVG_W} ${SVG_H}`,
+  TUNNELS: '355 242 225 148',
+  HKI: '355 268 245 150',
+  KLN: '340 175 275 170',
+  NT: '10 10 620 340',
+};
+
 function projectPoint([lng, lat]: [number, number]): [number, number] {
   const x = ((lng - BOUNDS.minLng) / (BOUNDS.maxLng - BOUNDS.minLng)) * SVG_W;
   const y = ((BOUNDS.maxLat - lat) / (BOUNDS.maxLat - BOUNDS.minLat)) * SVG_H;
@@ -38,10 +46,9 @@ function toPolylinePoints(coords: [number, number][]): string {
   return coords.map((pt) => projectPoint(pt).join(',')).join(' ');
 }
 
-// Simplified geographic silhouettes (HK Island, Kowloon/NT mainland, Lantau)
 const HK_ISLAND_LAND = toPolylinePoints([
   [114.122, 22.282],
-  [114.152, 22.290],
+  [114.152, 22.29],
   [114.188, 22.287],
   [114.228, 22.289],
   [114.254, 22.264],
@@ -62,7 +69,7 @@ const KOWLOON_NT_LAND = toPolylinePoints([
   [114.148, 22.316],
   [114.118, 22.354],
   [114.065, 22.362],
-  [114.008, 22.360],
+  [114.008, 22.36],
   [113.945, 22.382],
   [113.92, 22.42],
 ]);
@@ -78,6 +85,12 @@ const LANTAU_LAND = toPolylinePoints([
 ]);
 
 const REGION_FILTERS: RegionFilter[] = ['ALL', 'TUNNELS', 'HKI', 'KLN', 'NT'];
+
+const SHORT_TUNNEL_LABEL: Record<string, { en: string; zh: string }> = {
+  'cht-northbound': { en: 'CHT', zh: '紅隧' },
+  'ehc-northbound': { en: 'EHC', zh: '東隧' },
+  'whc-northbound': { en: 'WHC', zh: '西隧' },
+};
 
 export function HongKongMap({
   network,
@@ -97,6 +110,7 @@ export function HongKongMap({
   }, [corridors]);
 
   const features = network?.features ?? [];
+  const isZoomed = selectedRegion !== 'ALL' && selectedRegion !== 'NT';
 
   return (
     <section
@@ -110,8 +124,8 @@ export function HongKongMap({
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {locale === 'zh'
-              ? '點擊路段查看詳細車速與歷史走勢'
-              : 'Select any road corridor to inspect speed & history'}
+              ? '按區域縮放或點擊幹道查看 24 小時車速走勢'
+              : 'Focus a region or click any corridor for 24h speed history'}
           </p>
         </div>
 
@@ -147,7 +161,7 @@ export function HongKongMap({
 
       <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-sky-50/70 dark:border-slate-800 dark:bg-slate-950">
         <svg
-          viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+          viewBox={REGION_VIEWBOX[selectedRegion]}
           className="h-auto w-full select-none"
           role="img"
           aria-label="Hong Kong strategic road network congestion map"
@@ -156,17 +170,17 @@ export function HongKongMap({
           <polygon
             points={KOWLOON_NT_LAND}
             className="fill-slate-200/80 stroke-slate-300 dark:fill-slate-800/80 dark:stroke-slate-700"
-            strokeWidth="1.2"
+            strokeWidth={isZoomed ? '0.8' : '1.2'}
           />
           <polygon
             points={HK_ISLAND_LAND}
             className="fill-slate-200/90 stroke-slate-300 dark:fill-slate-800/90 dark:stroke-slate-700"
-            strokeWidth="1.2"
+            strokeWidth={isZoomed ? '0.8' : '1.2'}
           />
           <polygon
             points={LANTAU_LAND}
             className="fill-slate-200/75 stroke-slate-300 dark:fill-slate-800/75 dark:stroke-slate-700"
-            strokeWidth="1.2"
+            strokeWidth={isZoomed ? '0.8' : '1.2'}
           />
 
           {/* Geographic orientation labels */}
@@ -180,14 +194,14 @@ export function HongKongMap({
           <text
             x="412"
             y="258"
-            className="fill-slate-500/75 text-[10px] font-semibold uppercase tracking-widest dark:fill-slate-400/65"
+            className="fill-slate-500/75 text-[9px] font-semibold uppercase tracking-widest dark:fill-slate-400/65"
           >
             {locale === 'zh' ? '九龍' : 'Kowloon'}
           </text>
           <text
             x="426"
-            y="354"
-            className="fill-slate-500/75 text-[10px] font-semibold uppercase tracking-widest dark:fill-slate-400/65"
+            y="356"
+            className="fill-slate-500/75 text-[9px] font-semibold uppercase tracking-widest dark:fill-slate-400/65"
           >
             {locale === 'zh' ? '香港島' : 'HK Island'}
           </text>
@@ -199,9 +213,9 @@ export function HongKongMap({
             {locale === 'zh' ? '大嶼山' : 'Lantau'}
           </text>
           <text
-            x="292"
+            x="382"
             y="302"
-            className="fill-sky-700/60 text-[9px] font-medium italic dark:fill-sky-400/50"
+            className="fill-sky-700/60 text-[7.5px] font-medium italic dark:fill-sky-400/50"
           >
             Victoria Harbour
           </text>
@@ -221,6 +235,8 @@ export function HongKongMap({
                 Math.floor(feature.geometry.coordinates.length / 2)
               ];
             const [midX, midY] = midCoord ? projectPoint(midCoord) : [0, 0];
+            const tunnelLabel = SHORT_TUNNEL_LABEL[corridor.id];
+            const strokeScale = isZoomed ? 0.65 : 1;
 
             return (
               <g
@@ -236,45 +252,65 @@ export function HongKongMap({
                   }
                 }}
                 className="cursor-pointer focus:outline-none"
-                style={{ opacity: isFilteredOut ? 0.22 : 1 }}
+                style={{ opacity: isFilteredOut ? 0.2 : 1 }}
               >
-                {/* Wide transparent hit area for touch ergonomics (iPhone/Duo) */}
                 <polyline
                   points={points}
                   fill="none"
                   stroke="transparent"
-                  strokeWidth="18"
+                  strokeWidth={18 * strokeScale}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                {/* Halo outline for contrast */}
                 <polyline
                   points={points}
                   fill="none"
-                  stroke={isSelected ? '#0f172a' : 'rgba(255,255,255,0.65)'}
-                  strokeWidth={isSelected ? 10 : 7}
+                  stroke={isSelected ? '#0f172a' : 'rgba(255,255,255,0.7)'}
+                  strokeWidth={(isSelected ? 10 : 7) * strokeScale}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                {/* Live congestion-colored corridor polyline */}
                 <polyline
                   points={points}
                   fill="none"
                   stroke={color}
-                  strokeWidth={isSelected ? 6 : 4.2}
-                  strokeDasharray={corridor.isHarbourCrossing ? '6 3' : undefined}
+                  strokeWidth={(isSelected ? 6 : 4.2) * strokeScale}
+                  strokeDasharray={corridor.isHarbourCrossing ? '5 2.5' : undefined}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                {/* Speed node badge for harbour tunnels or selected route */}
                 {(corridor.isHarbourCrossing || isSelected) && midCoord && (
                   <g transform={`translate(${midX}, ${midY})`}>
                     <circle
-                      r={isSelected ? 7 : 5}
+                      r={(isSelected ? 6.5 : 4.5) * strokeScale}
                       fill={color}
                       stroke="#ffffff"
-                      strokeWidth="1.8"
+                      strokeWidth={1.5 * strokeScale}
                     />
+                    {tunnelLabel && (isZoomed || isSelected) && (
+                      <g transform={`translate(${6 * strokeScale}, ${-6 * strokeScale})`}>
+                        <rect
+                          x="0"
+                          y="-9"
+                          width={isZoomed ? 46 : 56}
+                          height="13"
+                          rx="3"
+                          fill="#0f172a"
+                          fillOpacity="0.86"
+                        />
+                        <text
+                          x="4"
+                          y="0"
+                          fill="#f8fafc"
+                          fontSize={isZoomed ? '6.5' : '7.5'}
+                          fontWeight="600"
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          {locale === 'zh' ? tunnelLabel.zh : tunnelLabel.en}{' '}
+                          {Math.round(corridor.currentSpeedKmh)}
+                        </text>
+                      </g>
+                    )}
                   </g>
                 )}
               </g>

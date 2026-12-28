@@ -1,3 +1,4 @@
+import { HK_CORRIDORS, type CorridorCatalogItem } from '../data/hkCorridors.ts';
 import type {
   CongestionStatus,
   CorridorSnapshot,
@@ -167,209 +168,99 @@ export function formatHongKongDateShort(isoOrDate: string | Date): string {
   }).format(date);
 }
 
+function getHongKongHourDecimal(date: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Hong_Kong',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+  return hour + minute / 60;
+}
+
+export function simulateHktCorridorSpeed(corridor: CorridorCatalogItem, date: Date): number {
+  const hktHour = getHongKongHourDecimal(date);
+  const amPeak = Math.exp(-Math.pow((hktHour - 8.6) / 1.15, 2));
+  const pmPeak = Math.exp(-Math.pow((hktHour - 18.4) / 1.3, 2));
+  const midday = 0.25 * Math.exp(-Math.pow((hktHour - 13.0) / 2.2, 2));
+
+  const bottleneckBias: Record<string, number> = {
+    'cht-northbound': 0.56,
+    'ehc-northbound': 0.42,
+    'whc-northbound': 0.24,
+    'gloucester-connaught': 0.48,
+    'lion-rock-tunnel': 0.46,
+    'lung-cheung-road': 0.44,
+    'tuen-mun-road': 0.43,
+    'tolo-highway': 0.36,
+    'aberdeen-tunnel': 0.4,
+    'princess-margaret-road': 0.38,
+  };
+
+  const bias = bottleneckBias[corridor.id] ?? 0.28;
+  let hash = 0;
+  for (let i = 0; i < corridor.id.length; i += 1) {
+    hash = (hash * 31 + corridor.id.charCodeAt(i)) >>> 0;
+  }
+  const timePhase = Math.floor(date.getTime() / 120_000);
+  const ripple = Math.sin((hash % 97) * 0.37 + timePhase * 0.45) * 0.08;
+  const peakFactor = Math.max(amPeak, pmPeak, midday);
+  const load = Math.max(0.05, Math.min(0.84, bias * (0.38 + 0.95 * peakFactor) + ripple));
+
+  return (
+    Math.round(
+      Math.max(10, Math.min(corridor.speedLimitKmh, corridor.freeFlowSpeedKmh * (1 - load))) * 10
+    ) / 10
+  );
+}
+
 /**
- * Generates a self-contained fallback summary when the web PWA is opened standalone
- * without a reachable backend API (e.g. offline mode or static preview).
+ * Generates a full 18-corridor HKT rush-hour fallback summary when offline
+ * or before the first live snapshot resolves.
  */
 export function buildStandaloneFallbackSummary(
   pollIntervalMs = 120_000
 ): TrafficSummaryResponse {
   const now = new Date();
+  const prevTime = new Date(now.getTime() - 10 * 60_000);
   const updatedAt = now.toISOString();
   const nextPollAt = new Date(now.getTime() + pollIntervalMs).toISOString();
 
-  const presets: Array<{
-    id: string;
-    routeBadge: string;
-    nameEn: string;
-    nameZh: string;
-    directionEn: string;
-    directionZh: string;
-    region: RegionCode;
-    isHarbourCrossing: boolean;
-    lengthKm: number;
-    speedLimitKmh: number;
-    freeFlowSpeedKmh: number;
-    currentSpeedKmh: number;
-    deltaSpeedKmh: number;
-  }> = [
-    {
-      id: 'cht-northbound',
-      routeBadge: 'Route 1',
-      nameEn: 'Cross-Harbour Tunnel (Hung Hom)',
-      nameZh: '紅磡海底隧道',
-      directionEn: 'Causeway Bay → Hung Hom',
-      directionZh: '銅鑼灣 → 紅磡',
-      region: 'TUNNELS',
-      isHarbourCrossing: true,
-      lengthKm: 2.8,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 58,
-      currentSpeedKmh: 21.5,
-      deltaSpeedKmh: -3.2,
-    },
-    {
-      id: 'ehc-northbound',
-      routeBadge: 'Route 2',
-      nameEn: 'Eastern Harbour Crossing',
-      nameZh: '東區海底隧道',
-      directionEn: 'Quarry Bay → Lam Tin',
-      directionZh: '鰂魚涌 → 藍田',
-      region: 'TUNNELS',
-      isHarbourCrossing: true,
-      lengthKm: 3.4,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 64,
-      currentSpeedKmh: 38.4,
-      deltaSpeedKmh: 1.4,
-    },
-    {
-      id: 'whc-northbound',
-      routeBadge: 'Route 3',
-      nameEn: 'Western Harbour Crossing',
-      nameZh: '西區海底隧道',
-      directionEn: 'Sai Ying Pun → West Kowloon',
-      directionZh: '西營盤 → 西九龍',
-      region: 'TUNNELS',
-      isHarbourCrossing: true,
-      lengthKm: 3.2,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 68,
-      currentSpeedKmh: 56.2,
-      deltaSpeedKmh: 2.8,
-    },
-    {
-      id: 'iec-westbound',
-      routeBadge: 'Route 4',
-      nameEn: 'Island Eastern Corridor',
-      nameZh: '東區走廊',
-      directionEn: 'Chai Wan → Causeway Bay',
-      directionZh: '柴灣 → 銅鑼灣',
-      region: 'HKI',
-      isHarbourCrossing: false,
-      lengthKm: 9.2,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 68,
-      currentSpeedKmh: 54.8,
-      deltaSpeedKmh: 0.9,
-    },
-    {
-      id: 'gloucester-connaught',
-      routeBadge: 'Route 4',
-      nameEn: 'Gloucester Rd & Connaught Rd Central',
-      nameZh: '告士打道及干諾道中',
-      directionEn: 'Causeway Bay → Sheung Wan',
-      directionZh: '銅鑼灣 → 上環',
-      region: 'HKI',
-      isHarbourCrossing: false,
-      lengthKm: 4.6,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 52,
-      currentSpeedKmh: 26.0,
-      deltaSpeedKmh: -2.9,
-    },
-    {
-      id: 'lung-cheung-road',
-      routeBadge: 'Route 7',
-      nameEn: 'Lung Cheung Road',
-      nameZh: '龍翔道',
-      directionEn: 'Kwun Tong → Kwai Chung',
-      directionZh: '觀塘 → 葵涌',
-      region: 'KLN',
-      isHarbourCrossing: false,
-      lengthKm: 8.8,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 58,
-      currentSpeedKmh: 33.2,
-      deltaSpeedKmh: -1.1,
-    },
-    {
-      id: 'west-kowloon-highway',
-      routeBadge: 'Route 3',
-      nameEn: 'West Kowloon Highway',
-      nameZh: '西九龍公路',
-      directionEn: 'West Kowloon → Mei Foo / Tsing Yi',
-      directionZh: '西九龍 → 美孚／青衣',
-      region: 'KLN',
-      isHarbourCrossing: false,
-      lengthKm: 6.4,
-      speedLimitKmh: 100,
-      freeFlowSpeedKmh: 90,
-      currentSpeedKmh: 79.5,
-      deltaSpeedKmh: 3.1,
-    },
-    {
-      id: 'lion-rock-tunnel',
-      routeBadge: 'Route 1',
-      nameEn: 'Lion Rock Tunnel',
-      nameZh: '獅子山隧道',
-      directionEn: 'Sha Tin → Kowloon Tong',
-      directionZh: '沙田 → 九龍塘',
-      region: 'NT',
-      isHarbourCrossing: false,
-      lengthKm: 4.6,
-      speedLimitKmh: 70,
-      freeFlowSpeedKmh: 60,
-      currentSpeedKmh: 27.4,
-      deltaSpeedKmh: -4.0,
-    },
-    {
-      id: 'tolo-highway',
-      routeBadge: 'Route 9',
-      nameEn: 'Tolo Highway',
-      nameZh: '吐露港公路',
-      directionEn: 'Tai Po → Sha Tin',
-      directionZh: '大埔 → 沙田',
-      region: 'NT',
-      isHarbourCrossing: false,
-      lengthKm: 11.4,
-      speedLimitKmh: 100,
-      freeFlowSpeedKmh: 92,
-      currentSpeedKmh: 62.0,
-      deltaSpeedKmh: 0.4,
-    },
-    {
-      id: 'tuen-mun-road',
-      routeBadge: 'Route 9',
-      nameEn: 'Tuen Mun Road',
-      nameZh: '屯門公路',
-      directionEn: 'Tuen Mun → Tsuen Wan',
-      directionZh: '屯門 → 荃灣',
-      region: 'NT',
-      isHarbourCrossing: false,
-      lengthKm: 18.2,
-      speedLimitKmh: 80,
-      freeFlowSpeedKmh: 74,
-      currentSpeedKmh: 46.5,
-      deltaSpeedKmh: 1.8,
-    },
-  ];
-
-  const corridors: CorridorSnapshot[] = presets.map((item) => {
-    const congestionIndex = computeCongestionScore(
-      item.currentSpeedKmh,
-      item.freeFlowSpeedKmh
-    );
-    const status = classifyStatus(item.currentSpeedKmh, item.freeFlowSpeedKmh);
+  const corridors: CorridorSnapshot[] = HK_CORRIDORS.map((item) => {
+    const currentSpeedKmh = simulateHktCorridorSpeed(item, now);
+    const prevSpeedKmh = simulateHktCorridorSpeed(item, prevTime);
+    const deltaSpeedKmh = Math.round((currentSpeedKmh - prevSpeedKmh) * 10) / 10;
+    const congestionIndex = computeCongestionScore(currentSpeedKmh, item.freeFlowSpeedKmh);
+    const status = classifyStatus(currentSpeedKmh, item.freeFlowSpeedKmh);
     const freeFlowTimeMin = Math.round((item.lengthKm / item.freeFlowSpeedKmh) * 60 * 10) / 10;
-    const journeyTimeMin = Math.round((item.lengthKm / item.currentSpeedKmh) * 60 * 10) / 10;
+    const journeyTimeMin = Math.round((item.lengthKm / currentSpeedKmh) * 60 * 10) / 10;
     const delayMin = Math.max(0, Math.round((journeyTimeMin - freeFlowTimeMin) * 10) / 10);
     const trend =
-      item.deltaSpeedKmh >= 2.5
-        ? 'improving'
-        : item.deltaSpeedKmh <= -2.5
-          ? 'worsening'
-          : 'stable';
+      deltaSpeedKmh >= 2.5 ? 'improving' : deltaSpeedKmh <= -2.5 ? 'worsening' : 'stable';
 
     return {
-      ...item,
+      id: item.id,
+      routeBadge: item.routeBadge,
+      nameEn: item.nameEn,
+      nameZh: item.nameZh,
+      directionEn: item.directionEn,
+      directionZh: item.directionZh,
+      region: item.region,
+      isHarbourCrossing: item.isHarbourCrossing,
+      lengthKm: item.lengthKm,
+      speedLimitKmh: item.speedLimitKmh,
+      freeFlowSpeedKmh: item.freeFlowSpeedKmh,
+      currentSpeedKmh,
       congestionIndex,
       status,
       freeFlowTimeMin,
       journeyTimeMin,
       delayMin,
       trend,
-      tdLinkIds: [],
+      deltaSpeedKmh,
+      tdLinkIds: item.tdLinkIds,
       source: 'offline-cache',
       capturedAt: updatedAt,
     };
