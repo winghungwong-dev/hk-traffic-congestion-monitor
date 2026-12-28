@@ -18,6 +18,7 @@ build/
 # Runtime SQLite database & cache files
 data/*
 !data/.gitkeep
+apps/web/public/data/*.json
 
 # Logs & diagnostics
 logs/

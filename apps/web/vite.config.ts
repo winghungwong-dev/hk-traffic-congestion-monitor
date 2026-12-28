@@ -4,8 +4,10 @@ import { defineConfig, loadEnv } from 'vite';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiTarget = env.VITE_DEV_API_PROXY || 'http://localhost:3001';
+  const basePath = env.VITE_BASE_PATH || '/';
 
   return {
+    base: basePath,
     plugins: [react()],
     server: {
       host: true,

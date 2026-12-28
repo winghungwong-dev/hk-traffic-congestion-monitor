@@ -1,0 +1,71 @@
+name: Deploy Dashboard to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Refresh live Hong Kong Transport Department (TDAS) telemetry every 15 minutes
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build Web Dashboard & Deploy to GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit
+          fi
+
+      - name: Fetch live Hong Kong TDAS traffic snapshot
+        env:
+          EXISTING_HISTORY_URL: https://traffic.doit4u.net/data/traffic-history.json
+        run: node scripts/fetch-hk-traffic.mjs
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build React PWA dashboard
+        env:
+          VITE_BASE_PATH: /
+        run: npm run build -w @hk-traffic/web
+
+      - name: Preserve custom domain CNAME and disable Jekyll
+        run: |
+          if [ -f CNAME ]; then
+            cp CNAME apps/web/dist/CNAME
+          fi
+          touch apps/web/dist/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

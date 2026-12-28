@@ -1,3 +1,4 @@
+import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CorridorDetailDialog } from './components/CorridorDetailDialog';
 import { CorridorTable } from './components/CorridorTable';
@@ -8,6 +9,7 @@ import { NetworkOverview } from './components/NetworkOverview';
 import {
   buildStandaloneFallbackSummary,
   filterAndSortCorridors,
+  STATUS_META,
 } from './services/congestionEngine';
 import { fetchCsdiRoadNetwork } from './services/csdiService';
 import { fetchTrafficSummary, triggerManualRefresh } from './services/tdasService';
@@ -70,7 +72,7 @@ export function App() {
     setIsRefreshing(true);
     try {
       if (forcePoll) {
-        await triggerManualRefresh().catch(() => undefined);
+        await triggerManualRefresh();
       }
       const [latestSummary, csdiGeo] = await Promise.all([
         fetchTrafficSummary(),
@@ -88,7 +90,7 @@ export function App() {
   }, [loadData]);
 
   useEffect(() => {
-    const intervalMs = Math.max(30_000, summary.pollIntervalMs || 120_000);
+    const intervalMs = Math.max(60_000, Math.min(summary.pollIntervalMs || 120_000, 300_000));
     const id = window.setInterval(() => {
       void loadData(false);
     }, intervalMs);
@@ -105,6 +107,15 @@ export function App() {
         locale,
       }),
     [summary.corridors, selectedRegion, statusFilter, search, sortBy, locale]
+  );
+
+  const bottleneckAlerts = useMemo(
+    () =>
+      summary.corridors
+        .filter((c) => c.status === 'SEVERE' || c.status === 'CONGESTED')
+        .sort((a, b) => b.congestionIndex - a.congestionIndex)
+        .slice(0, 4),
+    [summary.corridors]
   );
 
   const selectedCorridor: CorridorSnapshot | null = useMemo(() => {
@@ -127,6 +138,36 @@ export function App() {
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
         <NetworkOverview summary={summary} locale={locale} />
+
+        {bottleneckAlerts.length > 0 && (
+          <section
+            aria-label={locale === 'zh' ? '重點擠塞提示' : 'Active Congestion Alerts'}
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200/80 bg-red-50/70 px-3.5 py-2.5 text-xs dark:border-red-900/50 dark:bg-red-950/30"
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold text-red-700 dark:text-red-300">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {locale === 'zh' ? '擠塞路段：' : 'Bottlenecks:'}
+            </span>
+            {bottleneckAlerts.map((corridor) => (
+              <button
+                key={corridor.id}
+                type="button"
+                onClick={() => setSelectedCorridorId(corridor.id)}
+                className="inline-flex items-center gap-1.5 rounded-md bg-white/90 px-2 py-1 font-medium text-slate-800 shadow-sm ring-1 ring-inset ring-red-200 transition hover:bg-white dark:bg-slate-900/90 dark:text-slate-100 dark:ring-red-800/60"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${STATUS_META[corridor.status].dotClass}`}
+                />
+                <span>
+                  {locale === 'zh' ? corridor.nameZh : corridor.nameEn.split(' (')[0]}
+                </span>
+                <span className="font-mono text-[11px] font-semibold tabular-nums text-red-600 dark:text-red-400">
+                  {corridor.currentSpeedKmh.toFixed(0)} km/h
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
 
         {/* Dual-screen / Desktop split layout (Surface Duo hinge-aware via .duo-grid) */}
         <div className="duo-grid">
