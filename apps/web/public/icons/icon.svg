@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HK Traffic Congestion Monitor">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <path d="M64 332 C148 292, 232 368, 326 320 C382 292, 422 304, 448 318" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" opacity="0.45" />
+  <path d="M96 156 L220 156 L284 256 L416 256" fill="none" stroke="#10b981" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M96 244 L216 244 L268 176 L416 176" fill="none" stroke="#f59e0b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M180 392 L256 268 L332 392" fill="none" stroke="#ef4444" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="256" cy="256" r="24" fill="#f8fafc" />
+  <circle cx="256" cy="256" r="12" fill="#0f172a" />
+</svg>

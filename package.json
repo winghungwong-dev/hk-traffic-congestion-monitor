@@ -1,0 +1,26 @@
+{
+  "name": "hk-traffic-congestion-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hong Kong Major Roads Traffic Congestion Monitor — Full-Stack Monorepo (React PWA + Node.js/Fastify TDAS/CSDI Proxy & Poller)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @hk-traffic/api",
+    "dev:web": "npm run dev -w @hk-traffic/web",
+    "build": "npm run build -w @hk-traffic/api && npm run build -w @hk-traffic/web",
+    "build:api": "npm run build -w @hk-traffic/api",
+    "build:web": "npm run build -w @hk-traffic/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "clean": "rm -rf apps/api/dist apps/web/dist"
+  }
+}

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-typecheck-build:
+    name: Lint, Typecheck & Build (Web + API)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install workspace dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit
+          fi
+
+      - name: Lint web & api
+        run: npm run lint
+
+      - name: Typecheck web & api
+        run: npm run typecheck
+
+      - name: Build web & api
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm run test
+
+  docker-validate:
+    name: Validate Dockerfiles & Compose
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose -f docker-compose.yml config --quiet
+
+      - name: Validate docker-compose.prod.yml
+        env:
+          GHCR_OWNER: example-owner
+          IMAGE_TAG: latest
+        run: docker compose -f docker-compose.prod.yml config --quiet

@@ -1,0 +1,35 @@
+{
+  "name": "HK Traffic Congestion Monitor",
+  "short_name": "HK Traffic",
+  "description": "Real-time Hong Kong major roads, strategic highways, and cross-harbour tunnel congestion telemetry.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0f172a",
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Cross-Harbour Tunnels",
+      "short_name": "Tunnels",
+      "description": "Compare CHT, EHC, and WHC crossing times",
+      "url": "/?region=TUNNELS"
+    },
+    {
+      "name": "New Territories Highways",
+      "short_name": "NT Roads",
+      "description": "Check Tolo Highway, Tuen Mun Road, and Lion Rock Tunnel",
+      "url": "/?region=NT"
+    }
+  ]
+}
