@@ -16,7 +16,7 @@ async function bootstrap(): Promise<void> {
     },
     trustProxy: config.TRUST_PROXY_VALUE,
     bodyLimit: 16_384,
-    requestTimeout: 15_000,
+    connectionTimeout: 15_000,
   });
 
   await app.register(helmet, {
