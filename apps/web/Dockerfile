@@ -27,7 +27,7 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # Stage 2: Unprivileged Nginx static server + optional /api reverse proxy
 # -----------------------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runner
 
 ENV API_UPSTREAM=http://api:3001
 ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/conf.d
