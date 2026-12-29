@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build TypeScript & compile native SQLite bindings on Node 20 Alpine
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ RUN npm run build && npm prune --omit=dev
 # -----------------------------------------------------------------------------
 # Stage 2: Minimal hardened production runtime (non-root user)
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
