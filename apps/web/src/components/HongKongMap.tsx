@@ -22,7 +22,7 @@ const BOUNDS = {
   minLng: 113.91,
   maxLng: 114.29,
   minLat: 22.22,
-  maxLat: 22.47,
+  maxLat: 22.5,
 };
 
 const SVG_W = 640;
