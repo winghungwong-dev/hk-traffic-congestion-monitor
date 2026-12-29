@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'hk-traffic-shell-v1';
-const DATA_CACHE = 'hk-traffic-data-v1';
+const SHELL_CACHE = 'hk-traffic-shell-v2';
+const DATA_CACHE = 'hk-traffic-data-v2';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -31,13 +31,18 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  // Strictly restrict Service Worker interception and caching to same-origin requests
+  if (url.origin !== self.location.origin) return;
 
-  // Network-first with stale fallback for traffic telemetry endpoints
-  if (url.pathname.startsWith('/api/traffic/')) {
+  const isTelemetryPath =
+    url.pathname.startsWith('/api/traffic/') || url.pathname.startsWith('/data/');
+
+  // Network-first with stale fallback for traffic telemetry endpoints and Pages snapshots
+  if (isTelemetryPath) {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && response.type === 'basic') {
             const copy = response.clone();
             caches.open(DATA_CACHE).then((cache) => cache.put(request, copy));
           }
@@ -48,22 +53,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static PWA shell & assets
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached);
+  // Stale-while-revalidate for same-origin static PWA shell & assets
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((response) => {
+          if (response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached);
 
-        return cached || networkFetch;
-      })
-    );
-  }
+      return cached || networkFetch;
+    })
+  );
 });

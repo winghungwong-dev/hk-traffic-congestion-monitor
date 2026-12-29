@@ -12,15 +12,27 @@ async function bootstrap(): Promise<void> {
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
+      redact: ['req.headers.authorization', 'req.headers["x-api-key"]'],
     },
-    trustProxy: true,
+    trustProxy: config.TRUST_PROXY_VALUE,
+    bodyLimit: 16_384,
+    requestTimeout: 15_000,
   });
 
   await app.register(helmet, {
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    hsts: config.NODE_ENV === 'production',
   });
 
   await app.register(cors, {
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Accept', 'Authorization', 'X-API-Key'],
     origin: (origin, cb) => {
       if (!origin || config.CORS_ORIGINS.includes('*')) {
         cb(null, true);

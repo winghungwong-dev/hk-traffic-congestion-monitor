@@ -523,7 +523,12 @@ function simulateCorridorSpeed(corridor, now) {
   return Math.round(Math.max(10, Math.min(corridor.speedLimitKmh, corridor.freeFlowSpeedKmh * (1 - load))) * 10) / 10;
 }
 
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024;
+
 async function fetchWithTimeout(url) {
+  if (new URL(url).protocol !== 'https:') {
+    throw new Error(`Refusing non-HTTPS upstream URL: ${url}`);
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -532,7 +537,15 @@ async function fetchWithTimeout(url) {
       headers: { 'User-Agent': 'hk-traffic-congestion-monitor/1.0 (+https://data.gov.hk)' },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    return await res.text();
+    const declaredLength = Number(res.headers.get('content-length') ?? '0');
+    if (declaredLength > MAX_UPSTREAM_BYTES) {
+      throw new Error(`Response exceeded max size (${declaredLength} bytes) for ${url}`);
+    }
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > MAX_UPSTREAM_BYTES) {
+      throw new Error(`Response body exceeded max size for ${url}`);
+    }
+    return text;
   } finally {
     clearTimeout(timer);
   }
