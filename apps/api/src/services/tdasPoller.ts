@@ -55,6 +55,8 @@ const xmlParser = new XMLParser({
   ignoreAttributes: false,
   parseTagValue: true,
   trimValues: true,
+  processEntities: false,
+  allowBooleanAttributes: false,
 });
 
 function toArray<T>(value: T | T[] | undefined | null): T[] {
@@ -133,6 +135,7 @@ export class HkTdasProvider implements TrafficProvider {
     try {
       const response = await fetch(url, {
         signal: controller.signal,
+        redirect: 'follow',
         headers: {
           'User-Agent': 'hk-traffic-congestion-monitor/1.0 (+https://data.gov.hk)',
           Accept: 'application/xml, text/xml, */*',
@@ -141,7 +144,15 @@ export class HkTdasProvider implements TrafficProvider {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} from ${url}`);
       }
-      return await response.text();
+      const declaredLength = Number(response.headers.get('content-length') ?? '0');
+      if (declaredLength > this.config.MAX_UPSTREAM_BYTES) {
+        throw new Error(`Upstream XML exceeded max allowed size (${declaredLength} bytes)`);
+      }
+      const text = await response.text();
+      if (Buffer.byteLength(text, 'utf8') > this.config.MAX_UPSTREAM_BYTES) {
+        throw new Error('Upstream XML body exceeded max allowed size');
+      }
+      return text;
     } finally {
       clearTimeout(timer);
     }

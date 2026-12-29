@@ -59,7 +59,17 @@ export class CsdiProxyService {
         throw new Error(`CSDI upstream HTTP ${response.status}`);
       }
 
-      const payload = (await response.json()) as {
+      const declaredLength = Number(response.headers.get('content-length') ?? '0');
+      if (declaredLength > this.config.MAX_UPSTREAM_BYTES) {
+        throw new Error(`CSDI response exceeded max allowed size (${declaredLength} bytes)`);
+      }
+
+      const rawText = await response.text();
+      if (Buffer.byteLength(rawText, 'utf8') > this.config.MAX_UPSTREAM_BYTES) {
+        throw new Error('CSDI body exceeded max allowed size');
+      }
+
+      const payload = JSON.parse(rawText) as {
         type?: string;
         features?: unknown[];
       };

@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build React + Vite + Tailwind static PWA bundle
 # -----------------------------------------------------------------------------
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -34,6 +34,8 @@ ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/conf.d
 
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
+
+USER 101
 
 EXPOSE 8080
 
