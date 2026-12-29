@@ -75,12 +75,16 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-function parseTrustProxy(raw: string): boolean | number | string {
-  const trimmed = raw.trim().toLowerCase();
-  if (trimmed === '' || trimmed === 'false' || trimmed === '0') return false;
-  if (/^\d+$/.test(trimmed)) return Number(trimmed);
-  if (trimmed === 'true') return 1;
-  return raw.trim();
+function parseTrustProxy(raw: string): boolean | string | string[] {
+  const trimmed = raw.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower === '' || lower === 'false' || lower === '0') return false;
+  if (lower === 'true') return 'loopback';
+  const parts = trimmed
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 1 ? parts : (parts[0] ?? false);
 }
 
 export const config = {
